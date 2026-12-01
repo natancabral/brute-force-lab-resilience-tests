@@ -31,12 +31,13 @@ type Config struct {
 }
 
 // Defaults mirror docs-and-reports/CONTRACT.md's port table: java-api 8881, golang-api
-// 8882, csharp-api 8883, python-api 8884.
+// 8882, csharp-api 8883, python-api 8884, rust-api 8885.
 const (
 	DefaultJavaURL   = "http://localhost:8881"
 	DefaultGoURL     = "http://localhost:8882"
 	DefaultCsharpURL = "http://localhost:8883"
 	DefaultPythonURL = "http://localhost:8884"
+	DefaultRustURL   = "http://localhost:8885"
 
 	DefaultRPS         = 30.0
 	DefaultConcurrency = 8

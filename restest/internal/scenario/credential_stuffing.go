@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -60,15 +61,14 @@ func (s *credentialStuffing) Run(ctx context.Context, rc RunContext) error {
 		rc.Agg.AddRequest(res)
 		completed := seen.Add(1)
 		if res.Defended() && defended.CompareAndSwap(false, true) {
-			fmt.Fprintf(rc.Out, "[%s] credential-stuffing: defense triggered around attempt #%d (HTTP %d, Retry-After=%s)\n",
-				rc.TargetName, completed, res.StatusCode, res.RetryAfter)
+			ui.Logf(rc.Out, ui.OK, rc.TargetName, "credential-stuffing: defense triggered around attempt #%d (HTTP %d, Retry-After=%s)", completed, res.StatusCode, res.RetryAfter)
 		}
 	}
 
 	rc.Client.Run(ctx, next, onResult)
 
 	if !defended.Load() {
-		fmt.Fprintf(rc.Out, "[%s] credential-stuffing: no lockout/rate-limit observed after %d attempts\n", rc.TargetName, seen.Load())
+		ui.Logf(rc.Out, ui.Find, rc.TargetName, "credential-stuffing: no lockout/rate-limit observed after %d attempts", seen.Load())
 	}
 	return nil
 }

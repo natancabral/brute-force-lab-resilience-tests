@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"time"
 
@@ -33,18 +34,18 @@ func (s *idorProbe) Run(ctx context.Context, rc RunContext) error {
 
 	tokenA, err := s.registerAndLogin(ctx, rc, base, fmt.Sprintf("restest-idor-a-%d@example.test", stamp))
 	if err != nil {
-		fmt.Fprintf(rc.Out, "[%s] idor-probe: could not set up user A (%v) — skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "idor-probe: could not set up user A (%v) — skipping", err)
 		return nil
 	}
 	tokenB, err := s.registerAndLogin(ctx, rc, base, fmt.Sprintf("restest-idor-b-%d@example.test", stamp))
 	if err != nil {
-		fmt.Fprintf(rc.Out, "[%s] idor-probe: could not set up user B (%v) — skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "idor-probe: could not set up user B (%v) — skipping", err)
 		return nil
 	}
 
 	productID, err := s.createProduct(ctx, rc, base, tokenA, fmt.Sprintf("IDOR-SKU-%d", stamp))
 	if err != nil {
-		fmt.Fprintf(rc.Out, "[%s] idor-probe: could not create product as user A (%v) — skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "idor-probe: could not create product as user A (%v) — skipping", err)
 		return nil
 	}
 
@@ -57,8 +58,7 @@ func (s *idorProbe) Run(ctx context.Context, rc RunContext) error {
 		rc.Agg.AddRequest(res)
 		if res.StatusCode >= 200 && res.StatusCode < 300 {
 			findings++
-			fmt.Fprintf(rc.Out, "[%s] idor-probe: FINDING — user B could %s another user's product (expected %s, got HTTP %d)\n",
-				rc.TargetName, method, expectBlocked, res.StatusCode)
+			ui.Logf(rc.Out, ui.Find, rc.TargetName, "idor-probe: FINDING — user B could %s another user's product (expected %s, got HTTP %d)", method, expectBlocked, res.StatusCode)
 		}
 	}
 
@@ -79,9 +79,9 @@ func (s *idorProbe) Run(ctx context.Context, rc RunContext) error {
 	check(http.MethodDelete, "/api/v1/products/"+productID, nil, "403 (non-admin delete)")
 
 	if findings == 0 {
-		fmt.Fprintf(rc.Out, "[%s] idor-probe: no findings — all 4 cross-user attempts were correctly blocked\n", rc.TargetName)
+		ui.Logf(rc.Out, ui.OK, rc.TargetName, "idor-probe: no findings — all 4 cross-user attempts were correctly blocked")
 	} else {
-		fmt.Fprintf(rc.Out, "[%s] idor-probe: %d finding(s) — see lines above\n", rc.TargetName, findings)
+		ui.Logf(rc.Out, ui.Find, rc.TargetName, "idor-probe: %d finding(s) — see lines above", findings)
 	}
 	return nil
 }

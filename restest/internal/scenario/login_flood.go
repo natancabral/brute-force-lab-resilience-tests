@@ -3,8 +3,8 @@ package scenario
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -88,7 +88,7 @@ func (s *loginFlood) Run(ctx context.Context, rc RunContext) error {
 
 	rc.Client.Run(floodCtx, next, onResult)
 	<-healthDone
-	fmt.Fprintf(rc.Out, "[%s] login-flood: completed %d requests over %s\n", rc.TargetName, counter.Load(), rc.Duration)
+	ui.Logf(rc.Out, ui.Info, rc.TargetName, "login-flood: completed %d requests over %s", counter.Load(), rc.Duration)
 	return nil
 }
 

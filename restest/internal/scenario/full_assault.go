@@ -2,7 +2,7 @@ package scenario
 
 import (
 	"context"
-	"fmt"
+	"restest/internal/ui"
 	"sync"
 
 	"restest/internal/client"
@@ -38,7 +38,7 @@ func (s *fullAssault) Run(ctx context.Context, rc RunContext) error {
 		&jwtTamper{},
 	}
 
-	fmt.Fprintf(rc.Out, "[%s] full-assault: launching %d scenarios concurrently for %s\n", rc.TargetName, len(sub), rc.Duration)
+	ui.Logf(rc.Out, ui.Load, rc.TargetName, "full-assault: launching %d scenarios concurrently for %s", len(sub), rc.Duration)
 
 	var wg sync.WaitGroup
 	for _, sc := range sub {
@@ -56,12 +56,12 @@ func (s *fullAssault) Run(ctx context.Context, rc RunContext) error {
 			subRC := rc
 			subRC.Client = subClient
 			if err := sc.Run(ctx, subRC); err != nil {
-				fmt.Fprintf(rc.Out, "[%s] full-assault: sub-scenario %s error: %v\n", rc.TargetName, sc.Name(), err)
+				ui.Logf(rc.Out, ui.Error, rc.TargetName, "full-assault: sub-scenario %s error: %v", sc.Name(), err)
 			}
 		}(sc)
 	}
 	wg.Wait()
 
-	fmt.Fprintf(rc.Out, "[%s] full-assault: all sub-scenarios finished\n", rc.TargetName)
+	ui.Logf(rc.Out, ui.Info, rc.TargetName, "full-assault: all sub-scenarios finished")
 	return nil
 }

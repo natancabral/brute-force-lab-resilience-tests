@@ -1,6 +1,6 @@
-# Contrato HTTP comum — java-api, golang-api, csharp-api & python-api
+# Contrato HTTP comum — java-api, golang-api, csharp-api, python-api & rust-api
 
-As quatro APIs implementam exatamente este contrato, com o mesmo domínio, as mesmas regras de
+As cinco APIs implementam exatamente este contrato, com o mesmo domínio, as mesmas regras de
 segurança e os mesmos formatos de resposta, para permitir comparação direta:
 
 | Projeto | Stack | Porta padrão |
@@ -9,6 +9,7 @@ segurança e os mesmos formatos de resposta, para permitir comparação direta:
 | `golang-api/` | Go 1.26 / `net/http` | **8882** |
 | `csharp-api/` | ASP.NET Core 8 / C# | **8883** |
 | `python-api/` | FastAPI / Python | **8884** |
+| `rust-api/` | axum 0.7 / Rust | **8885** |
 
 Todas as portas são configuráveis via env var `PORT`; os valores acima são só o padrão de cada
 projeto quando `PORT` não é definida.

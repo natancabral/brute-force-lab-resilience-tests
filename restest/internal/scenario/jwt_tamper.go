@@ -6,8 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"time"
 
@@ -79,17 +79,16 @@ func (s *jwtTamper) Run(ctx context.Context, rc RunContext) error {
 		rc.Agg.AddRequest(res)
 		if res.StatusCode >= 200 && res.StatusCode < 300 {
 			findings++
-			fmt.Fprintf(rc.Out, "[%s] jwt-tamper: CRITICAL FINDING — %q accepted (HTTP %d), authentication bypass\n",
-				rc.TargetName, label, res.StatusCode)
+			ui.Logf(rc.Out, ui.Crit, rc.TargetName, "jwt-tamper: CRITICAL FINDING — %q accepted (HTTP %d), authentication bypass", label, res.StatusCode)
 		} else if res.StatusCode != http.StatusUnauthorized {
-			fmt.Fprintf(rc.Out, "[%s] jwt-tamper: note — %q got HTTP %d (expected 401)\n", rc.TargetName, label, res.StatusCode)
+			ui.Logf(rc.Out, ui.Warn, rc.TargetName, "jwt-tamper: note — %q got HTTP %d (expected 401)", label, res.StatusCode)
 		}
 	}
 
 	if findings == 0 {
-		fmt.Fprintf(rc.Out, "[%s] jwt-tamper: no findings — all %d forged/tampered tokens were rejected\n", rc.TargetName, len(attempts))
+		ui.Logf(rc.Out, ui.OK, rc.TargetName, "jwt-tamper: no findings — all %d forged/tampered tokens were rejected", len(attempts))
 	} else {
-		fmt.Fprintf(rc.Out, "[%s] jwt-tamper: %d CRITICAL finding(s) — see lines above\n", rc.TargetName, findings)
+		ui.Logf(rc.Out, ui.Crit, rc.TargetName, "jwt-tamper: %d CRITICAL finding(s) — see lines above", findings)
 	}
 	return nil
 }

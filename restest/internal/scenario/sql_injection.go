@@ -3,9 +3,9 @@ package scenario
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
+	"restest/internal/ui"
 	"strings"
 
 	"restest/internal/client"
@@ -54,8 +54,7 @@ func (s *sqlInjection) Run(ctx context.Context, rc RunContext) error {
 
 	report := func(where, payload string, status int, note string) {
 		findings++
-		fmt.Fprintf(rc.Out, "[%s] sql-injection: POSSIBLE FINDING in %s with payload %q -> HTTP %d (%s)\n",
-			rc.TargetName, where, payload, status, note)
+		ui.Logf(rc.Out, ui.Find, rc.TargetName, "sql-injection: POSSIBLE FINDING in %s with payload %q -> HTTP %d (%s)", where, payload, status, note)
 	}
 
 	// 1) Login email field.
@@ -105,9 +104,9 @@ func (s *sqlInjection) Run(ctx context.Context, rc RunContext) error {
 	}
 
 	if findings == 0 {
-		fmt.Fprintf(rc.Out, "[%s] sql-injection: no findings across %d payloads (all rejected safely, no 5xx, no auth bypass)\n", rc.TargetName, tried)
+		ui.Logf(rc.Out, ui.OK, rc.TargetName, "sql-injection: no findings across %d payloads (all rejected safely, no 5xx, no auth bypass)", tried)
 	} else {
-		fmt.Fprintf(rc.Out, "[%s] sql-injection: %d possible finding(s) across %d payloads — see lines above\n", rc.TargetName, findings, tried)
+		ui.Logf(rc.Out, ui.Find, rc.TargetName, "sql-injection: %d possible finding(s) across %d payloads — see lines above", findings, tried)
 	}
 	return nil
 }

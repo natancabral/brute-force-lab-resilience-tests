@@ -1,6 +1,6 @@
 #!/bin/sh
-# Resilience/brute-force test harness for java-api, golang-api, csharp-api and
-# python-api.
+# Resilience/brute-force test harness for java-api, golang-api, csharp-api,
+# python-api and rust-api.
 #
 # The rate-limit, account-lockout and IP-ban defenses live in memory in each
 # API, and they recover only over time. So running one scenario and then
@@ -32,6 +32,48 @@ JAVA_PORT=${JAVA_PORT:-8881}
 GO_PORT=${GO_PORT:-8882}
 CSHARP_PORT=${CSHARP_PORT:-8883}
 PYTHON_PORT=${PYTHON_PORT:-8884}
+RUST_PORT=${RUST_PORT:-8885}
+
+# ---------------------------------------------------------------------------
+# Colored logging
+# ---------------------------------------------------------------------------
+
+# Each line starts with a level badge on a colored background. Logs go to
+# stderr: start_targets runs inside $(...), so anything printed to stdout
+# there would be captured instead of shown. Color is used only when stderr is
+# a terminal and NO_COLOR is unset.
+if [ -t 2 ] && [ -z "${NO_COLOR+x}" ]; then
+  ESC=$(printf '\033')
+  C_RESET="$ESC[0m"; C_BOLD="$ESC[1m"
+  B_INFO="$ESC[44;97m"; B_LOAD="$ESC[46;30m"; B_OK="$ESC[42;30m"
+  B_WARN="$ESC[43;30m"; B_ERROR="$ESC[41;97m"; B_HEAD="$ESC[1;104;97m"
+else
+  C_RESET=""; C_BOLD=""
+  B_INFO=""; B_LOAD=""; B_OK=""; B_WARN=""; B_ERROR=""; B_HEAD=""
+fi
+
+# badge <style> <label>: the padded label, colored or in [brackets].
+badge() {
+  if [ -n "$1" ]; then printf '%s %-5s %s' "$1" "$2" "$C_RESET"
+  else printf '[%s]' "$2"; fi
+}
+info()  { printf '%s %s\n' "$(badge "$B_INFO" INFO)" "$*" >&2; }
+load()  { printf '%s %s\n' "$(badge "$B_LOAD" LOAD)" "$*" >&2; }
+ok()    { printf '%s %s\n' "$(badge "$B_OK" OK)" "$*" >&2; }
+warn()  { printf '%s %s\n' "$(badge "$B_WARN" WARN)" "$*" >&2; }
+error() { printf '%s %s\n' "$(badge "$B_ERROR" ERROR)" "$*" >&2; }
+
+# header <text>: a full-width band separating the big phases of a run.
+header() {
+  echo >&2
+  if [ -n "$B_HEAD" ]; then
+    printf '%s %-70s %s\n' "$B_HEAD" "$*" "$C_RESET" >&2
+  else
+    echo "============================================================" >&2
+    echo "$*" >&2
+    echo "============================================================" >&2
+  fi
+}
 
 # .NET is often installed in $HOME/.dotnet without being on PATH.
 if ! command -v dotnet >/dev/null 2>&1 && [ -x "$HOME/.dotnet/dotnet" ]; then
@@ -63,16 +105,16 @@ stop_apis() {
 
 cleanup() {
   trap '' INT TERM
-  echo
-  echo "Stopping APIs..."
+  echo >&2
+  load "Stopping APIs..."
   stop_apis
-  echo "Done."
+  ok "Done."
 }
 trap 'cleanup; exit 130' INT TERM
 trap cleanup EXIT
 
 need() {
-  command -v "$1" >/dev/null 2>&1 || { echo "Missing '$1' ($2) - skipping."; return 1; }
+  command -v "$1" >/dev/null 2>&1 || { warn "Missing '$1' ($2) - skipping."; return 1; }
 }
 
 api_port() {
@@ -81,6 +123,7 @@ api_port() {
     go) echo "$GO_PORT" ;;
     csharp) echo "$CSHARP_PORT" ;;
     python) echo "$PYTHON_PORT" ;;
+    rust) echo "$RUST_PORT" ;;
   esac
 }
 
@@ -90,6 +133,7 @@ api_dir() {
     go) echo golang-api ;;
     csharp) echo csharp-api ;;
     python) echo python-api ;;
+    rust) echo rust-api ;;
   esac
 }
 
@@ -105,9 +149,10 @@ start_one() {
     go) set -- go run ./cmd/api ;;
     csharp) set -- dotnet run --urls "http://localhost:$port" ;;
     python) set -- .venv/bin/uvicorn app.main:app --port "$port" ;;
-    *) echo "unknown api '$name'"; return 1 ;;
+    rust) set -- cargo run --release --quiet ;;
+    *) error "unknown api '$name'"; return 1 ;;
   esac
-  echo "Starting $name on :$port (log: .run/$name.log)"
+  load "Starting ${C_BOLD}$name${C_RESET} on :$port (log: .run/$name.log)"
   if command -v setsid >/dev/null 2>&1; then
     (cd "$ROOT/$dir" && PORT=$port exec setsid "$@" >"$log" 2>&1) &
   else
@@ -119,17 +164,17 @@ start_one() {
 # wait_healthy <name> <port>: poll /health until up (or give up).
 wait_healthy() {
   name=$1; port=$2; tries=0
-  printf "Waiting for %s" "$name"
+  printf '%s Waiting for %s' "$(badge "$B_LOAD" LOAD)" "$name" >&2
   while [ $tries -lt 120 ]; do
     if curl -fs "http://localhost:$port/health" >/dev/null 2>&1; then
-      echo " - up"
+      printf ' %s\n' "$(badge "$B_OK" UP)" >&2
       return 0
     fi
-    printf "."
+    printf "." >&2
     tries=$((tries + 1))
     sleep 1
   done
-  echo " - NOT responding, check .run/$name.log"
+  printf ' %s check .run/%s.log\n' "$(badge "$B_ERROR" DOWN)" "$name" >&2
   return 1
 }
 
@@ -164,10 +209,10 @@ reclaim_port() {
   port=$1
   pids=$(pids_on_port "$port" | tr '\n' ' ')
   if [ -z "$pids" ]; then
-    echo "  :$port occupied but no PID found (lacking fuser/lsof/ss?) - cannot reclaim"
+    error ":$port occupied but no PID found (lacking fuser/lsof/ss?) - cannot reclaim"
     return 1
   fi
-  echo "  reclaiming :$port (stopping PID(s):$pids )"
+  load "reclaiming :$port (stopping PID(s):$pids )"
   # shellcheck disable=SC2086
   kill -TERM $pids 2>/dev/null
   wait_down "$port" && return 0
@@ -196,7 +241,7 @@ start_targets() {
 skip_flags() {
   up=" $1 "
   flags=""
-  for n in java go csharp python; do
+  for n in java go csharp python rust; do
     case "$up" in
       *" $n "*) ;;
       *) flags="$flags --no-$n" ;;
@@ -219,16 +264,23 @@ TARGETS="$TARGETS go"
 need dotnet ".NET 8 SDK" && TARGETS="$TARGETS csharp"
 if need python3 "Python 3"; then
   if [ ! -x "$ROOT/python-api/.venv/bin/uvicorn" ]; then
-    echo "Creating python-api virtualenv..."
+    load "Creating python-api virtualenv..."
     (cd "$ROOT/python-api" && python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt) \
-      || echo "python-api setup failed"
+      || error "python-api setup failed"
   fi
   [ -x "$ROOT/python-api/.venv/bin/uvicorn" ] && TARGETS="$TARGETS python"
+fi
+if need cargo "Rust toolchain"; then
+  # Compile up front so the first scenario's health wait doesn't time out on
+  # a cold build.
+  load "Building rust-api..."
+  (cd "$ROOT/rust-api" && cargo build --release --quiet) \
+    && TARGETS="$TARGETS rust" || error "rust-api build failed"
 fi
 
 # Trim leading space.
 TARGETS=$(echo "$TARGETS" | sed 's/^ *//')
-[ -n "$TARGETS" ] || { echo "No API can be managed."; exit 1; }
+[ -n "$TARGETS" ] || { error "No API can be managed."; exit 1; }
 
 # A port may already be occupied by a leftover API from a previous run. Since
 # these are our own services on loopback (they answer /health), we must take
@@ -243,23 +295,23 @@ for name in $TARGETS; do
   port=$(api_port "$name")
   if curl -fs "http://localhost:$port/health" >/dev/null 2>&1; then
     if [ "$RECLAIM" = 1 ]; then
-      echo "Port :$port ($name) already in use by a previous run:"
+      warn "Port :$port ($name) already in use by a previous run"
       if reclaim_port "$port"; then
         MANAGED="$MANAGED $name"
       else
-        echo "  could not free :$port - skipping '$name'"
+        error "could not free :$port - skipping '$name'"
       fi
     else
-      echo "WARNING: :$port ($name) already in use and --no-reclaim set - skipping '$name'."
+      warn ":$port ($name) already in use and --no-reclaim set - skipping '$name'."
     fi
   else
     MANAGED="$MANAGED $name"
   fi
 done
 TARGETS=$(echo "$MANAGED" | sed 's/^ *//')
-[ -n "$TARGETS" ] || { echo "No API left to manage (ports occupied and could not be reclaimed)."; exit 1; }
+[ -n "$TARGETS" ] || { error "No API left to manage (ports occupied and could not be reclaimed)."; exit 1; }
 
-echo "Managed APIs: $TARGETS"
+info "Managed APIs: ${C_BOLD}$TARGETS${C_RESET}"
 
 # ---------------------------------------------------------------------------
 # --serve: just bring everything up once and wait (no clean-room guarantees)
@@ -267,15 +319,14 @@ echo "Managed APIs: $TARGETS"
 
 if [ "$1" = "--serve" ]; then
   up=$(start_targets)
-  [ -n "$up" ] || { echo "No API became healthy."; exit 1; }
-  echo
-  echo "APIs running:"
+  [ -n "$up" ] || { error "No API became healthy."; exit 1; }
+  header "APIs running"
   for name in $up; do
-    echo "  $name  http://localhost:$(api_port "$name")"
+    ok "$name  http://localhost:$(api_port "$name")"
   done
-  echo
-  echo "NOTE: rate-limit/ban state is NOT reset between manual runs here."
-  echo "Press Ctrl-C to stop."
+  echo >&2
+  warn "rate-limit/ban state is NOT reset between manual runs here."
+  info "Press Ctrl-C to stop."
   while :; do sleep 3600; done
 fi
 
@@ -284,11 +335,11 @@ fi
 # ---------------------------------------------------------------------------
 
 RESTEST="$RUN_DIR/restest"
-echo "Building restest..."
-(cd "$ROOT/restest" && go build -o "$RESTEST" ./cmd/restest) || { echo "restest build failed"; exit 1; }
+load "Building restest..."
+(cd "$ROOT/restest" && go build -o "$RESTEST" ./cmd/restest) || { error "restest build failed"; exit 1; }
 
 ALL_SCENARIOS=$("$RESTEST" --help 2>&1 | sed -n 's/.*scenario to run (\[\(.*\)\]).*/\1/p')
-[ -n "$ALL_SCENARIOS" ] && echo "Scenarios: $ALL_SCENARIOS"
+[ -n "$ALL_SCENARIOS" ] && info "Scenarios: $ALL_SCENARIOS"
 
 # Single-scenario mode: ./start.sh --scenario NAME
 if [ "$1" = "--scenario" ] && [ -n "$2" ]; then
@@ -296,19 +347,19 @@ if [ "$1" = "--scenario" ] && [ -n "$2" ]; then
 else
   SCENARIOS=$ALL_SCENARIOS
   if [ "$1" != "--no-prompt" ]; then
-    echo
-    echo "This runs EVERY scenario above, restarting all APIs between each one so"
-    echo "every technique is measured against clean rate-limit/ban state."
-    printf "Run the full suite now? [y/N] "
+    echo >&2
+    warn "This runs EVERY scenario above, restarting all APIs between each one so"
+    warn "every technique is measured against clean rate-limit/ban state."
+    printf "Run the full suite now? [y/N] " >&2
     read -r answer
     case "$answer" in
       y|Y|yes|YES|s|S|sim) ;;
-      *) echo "Aborted."; exit 0 ;;
+      *) info "Aborted."; exit 0 ;;
     esac
   fi
 fi
 
-[ -n "$SCENARIOS" ] || { echo "No scenarios to run."; exit 1; }
+[ -n "$SCENARIOS" ] || { error "No scenarios to run."; exit 1; }
 
 # ---------------------------------------------------------------------------
 # Run each scenario against freshly-booted APIs
@@ -316,39 +367,44 @@ fi
 
 RESULTS=""
 for scenario in $SCENARIOS; do
-  echo
-  echo "============================================================"
-  echo "Scenario: $scenario  (restarting APIs for a clean state)"
-  echo "============================================================"
+  header "Scenario: $scenario  (restarting APIs for a clean state)"
 
   # Tear down whatever is running and wait for the ports to free up.
   stop_apis
   for name in $TARGETS; do
-    wait_down "$(api_port "$name")" || echo "warning: :$(api_port "$name") still busy, continuing"
+    wait_down "$(api_port "$name")" || warn ":$(api_port "$name") still busy, continuing"
   done
 
   up=$(start_targets)
   if [ -z "$up" ]; then
-    echo "No API became healthy for '$scenario' - skipping."
-    RESULTS="$RESULTS\n  $scenario: SKIPPED (no healthy API)"
+    error "No API became healthy for '$scenario' - skipping."
+    RESULTS="$RESULTS
+skip $scenario: SKIPPED (no healthy API)"
     continue
   fi
 
   skip=$(skip_flags "$up")
-  report="$OUT_DIR/$scenario.json"
+  # Run from the repo root with a relative report path, so the logs show
+  # restest/out/<scenario>.json instead of an absolute path.
   # shellcheck disable=SC2086
-  "$RESTEST" --scenario "$scenario" --report "$report" \
+  (cd "$ROOT" && "$RESTEST" --scenario "$scenario" --report "restest/out/$scenario.json" \
     --java "http://localhost:$JAVA_PORT" \
     --go "http://localhost:$GO_PORT" \
     --csharp "http://localhost:$CSHARP_PORT" \
     --python "http://localhost:$PYTHON_PORT" \
-    $skip
-  RESULTS="$RESULTS\n  $scenario -> restest/out/$scenario.json (targets:$up)"
+    --rust "http://localhost:$RUST_PORT" \
+    $skip)
+  # restest exits non-zero on failed contract checks or a tool error.
+  if [ $? -eq 0 ]; then status=ok; else status=fail; fi
+  RESULTS="$RESULTS
+$status $scenario -> restest/out/$scenario.json (targets:$up)"
 done
 
-echo
-echo "============================================================"
-echo "Suite finished. Reports:"
-# shellcheck disable=SC2059
-printf "$RESULTS\n"
-echo "============================================================"
+header "Suite finished. Reports:"
+echo "$RESULTS" | while read -r status line; do
+  case "$status" in
+    ok) ok "$line" ;;
+    fail) error "$line" ;;
+    skip) warn "$line" ;;
+  esac
+done

@@ -54,7 +54,7 @@ impl Config {
             .collect();
 
         Config {
-            port: get_num("PORT", 8085),
+            port: get_num("PORT", 8885),
             admin_email: get("ADMIN_EMAIL", ""),
             admin_password: get("ADMIN_PASSWORD", ""),
             jwt_issuer: get("JWT_ISSUER", "rust-api"),

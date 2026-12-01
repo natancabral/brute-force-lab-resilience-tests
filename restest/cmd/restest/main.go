@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"restest/internal/ui"
 	"sync"
 	"syscall"
 
@@ -26,8 +27,9 @@ import (
 )
 
 func main() {
+	ui.Init(os.Stdout)
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		ui.Logf(os.Stderr, ui.Error, "", "%v", err)
 		os.Exit(1)
 	}
 }
@@ -40,6 +42,7 @@ func run(args []string, stdout, stderr *os.File) error {
 	goURL := fs.String("go", config.DefaultGoURL, "base URL of the golang-api target")
 	csharpURL := fs.String("csharp", config.DefaultCsharpURL, "base URL of the csharp-api target")
 	pythonURL := fs.String("python", config.DefaultPythonURL, "base URL of the python-api target")
+	rustURL := fs.String("rust", config.DefaultRustURL, "base URL of the rust-api target")
 	scenarioName := fs.String("scenario", "login-flood", fmt.Sprintf("scenario to run (%v)", scenario.Names()))
 	rps := fs.Float64("rps", config.DefaultRPS, "target requests per second per target (client-side pacing)")
 	concurrency := fs.Int("concurrency", config.DefaultConcurrency, "max concurrent in-flight requests per target")
@@ -51,12 +54,13 @@ func run(args []string, stdout, stderr *os.File) error {
 	skipGo := fs.Bool("no-go", false, "skip the go target")
 	skipCsharp := fs.Bool("no-csharp", false, "skip the csharp target")
 	skipPython := fs.Bool("no-python", false, "skip the python target")
+	skipRust := fs.Bool("no-rust", false, "skip the rust target")
 
 	fs.Usage = func() {
-		fmt.Fprintf(stderr, `restest — local resilience/security test client for java-api, golang-api, csharp-api and python-api
+		fmt.Fprintf(stderr, `restest — local resilience/security test client for java-api, golang-api, csharp-api, python-api and rust-api
 
 This tool is for testing YOUR OWN local services (it defaults to
-localhost:8881-8884) to confirm that lockout, rate limiting, and
+localhost:8881-8885) to confirm that lockout, rate limiting, and
 anti-slowloris timeouts work as specified in docs-and-reports/CONTRACT.md. It
 refuses non-local targets unless you pass --allow-remote.
 
@@ -85,6 +89,9 @@ Flags:
 	}
 	if !*skipPython {
 		targets = append(targets, config.Target{Name: "python", BaseURL: *pythonURL})
+	}
+	if !*skipRust {
+		targets = append(targets, config.Target{Name: "rust", BaseURL: *rustURL})
 	}
 
 	cfg := &config.Config{
@@ -115,7 +122,7 @@ Flags:
 	}
 	agg := report.NewAggregator(cfg.Scenario, targetNames)
 
-	fmt.Fprintf(stdout, "restest: scenario=%s rps=%v concurrency=%d duration=%s targets=%v\n",
+	ui.Logf(stdout, ui.Load, "", "restest: scenario=%s rps=%v concurrency=%d duration=%s targets=%v",
 		cfg.Scenario, cfg.RPS, cfg.Concurrency, cfg.Duration, targetNames)
 
 	var wg sync.WaitGroup
@@ -139,7 +146,7 @@ Flags:
 				Out:         stdout,
 			}
 			if err := sc.Run(ctx, rc); err != nil {
-				fmt.Fprintf(stderr, "[%s] scenario error: %v\n", t.Name, err)
+				ui.Logf(stderr, ui.Error, t.Name, "scenario error: %v", err)
 			}
 		}(t)
 	}
@@ -151,7 +158,8 @@ Flags:
 	if err := rep.WriteJSON(cfg.ReportPath); err != nil {
 		return fmt.Errorf("writing report: %w", err)
 	}
-	fmt.Fprintf(stdout, "\nreport written to %s\n", cfg.ReportPath)
+	fmt.Fprintln(stdout)
+	ui.Logf(stdout, ui.Info, "", "report written to %s", cfg.ReportPath)
 
 	if n := rep.FailedChecks(); n > 0 {
 		return fmt.Errorf("%d contract check(s) failed", n)

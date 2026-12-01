@@ -4,11 +4,15 @@
 package report
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
+	"regexp"
+	"restest/internal/ui"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -226,10 +230,13 @@ func (r *Report) WriteTable(w io.Writer) {
 	}
 	sort.Strings(names)
 
-	fmt.Fprintf(w, "Scenario: %s\n", r.Scenario)
-	fmt.Fprintf(w, "Duration: %s\n\n", r.Duration.Round(time.Millisecond))
+	fmt.Fprintf(w, "%s %s\n", ui.Bold("Scenario:"), r.Scenario)
+	fmt.Fprintf(w, "%s %s\n\n", ui.Bold("Duration:"), r.Duration.Round(time.Millisecond))
 
-	tw := tabwriter.NewWriter(w, 0, 2, 2, ' ', 0)
+	// Align into a buffer first: ANSI codes would throw off tabwriter's
+	// column widths, so colors are applied to the finished lines.
+	var buf bytes.Buffer
+	tw := tabwriter.NewWriter(&buf, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(tw, "metric\t"+strings.Join(names, "\t"))
 
 	row := func(label string, fn func(*TargetStats) string) {
@@ -242,6 +249,7 @@ func (r *Report) WriteTable(w io.Writer) {
 
 	row("requests", func(s *TargetStats) string { return fmt.Sprintf("%d", s.Requests) })
 	row("successes", func(s *TargetStats) string { return fmt.Sprintf("%d", s.Successes) })
+	row("responses", func(s *TargetStats) string { return statusSummary(s.StatusCounts) })
 	row("errors", func(s *TargetStats) string { return fmt.Sprintf("%d", s.Errors) })
 	row("error rate", func(s *TargetStats) string { return fmt.Sprintf("%.2f%%", s.ErrorRate*100) })
 	row("p50 latency", func(s *TargetStats) string { return fmt.Sprintf("%.1fms", s.P50Ms) })
@@ -288,4 +296,64 @@ func (r *Report) WriteTable(w io.Writer) {
 	}
 
 	tw.Flush()
+	w.Write(colorTable(buf.Bytes()))
+}
+
+// statusSummary renders status counts as "201x3 401x5 429x12", sorted by
+// code. Status 0 (no response: timeout, reset) is shown as "err".
+func statusSummary(counts map[string]int) string {
+	codes := make([]string, 0, len(counts))
+	for c := range counts {
+		codes = append(codes, c)
+	}
+	sort.Strings(codes)
+	parts := make([]string, 0, len(codes))
+	for _, c := range codes {
+		label := c
+		if c == "0" {
+			label = "err"
+		}
+		parts = append(parts, fmt.Sprintf("%sx%d", label, counts[c]))
+	}
+	if len(parts) == 0 {
+		return "-"
+	}
+	return strings.Join(parts, " ")
+}
+
+var (
+	statusCell = regexp.MustCompile(`\b(\d{3}|err)x\d+\b`)
+	passCell   = regexp.MustCompile(`\bPASS\b`)
+	failCell   = regexp.MustCompile(`\bFAIL\b`)
+	yesCell    = regexp.MustCompile(`\byes\b`)
+	noCell     = regexp.MustCompile(`\bNO\b`)
+)
+
+// colorTable bolds the header row and paints PASS/FAIL cells and the
+// "stayed healthy" verdicts. A no-op when color is off.
+func colorTable(table []byte) []byte {
+	if !ui.Enabled() {
+		return table
+	}
+	lines := strings.SplitAfter(string(table), "\n")
+	for i, line := range lines {
+		switch {
+		case i == 0:
+			lines[i] = ui.Bold(strings.TrimSuffix(line, "\n")) + "\n"
+		case strings.HasPrefix(line, "responses"):
+			lines[i] = statusCell.ReplaceAllStringFunc(line, func(s string) string {
+				code, _ := strconv.Atoi(s[:3]) // "err" -> 0, painted gray
+				return ui.Status(code, s)
+			})
+		case strings.HasPrefix(line, "first defense"):
+			lines[i] = ui.ColorStatuses(line)
+		case strings.HasPrefix(line, "stayed healthy"):
+			line = yesCell.ReplaceAllStringFunc(line, func(s string) string { return ui.Paint(ui.OK, s) })
+			lines[i] = noCell.ReplaceAllStringFunc(line, func(s string) string { return ui.Paint(ui.Crit, s) })
+		default:
+			line = passCell.ReplaceAllStringFunc(line, func(s string) string { return ui.Paint(ui.OK, s) })
+			lines[i] = failCell.ReplaceAllStringFunc(line, func(s string) string { return ui.Paint(ui.Find, s) })
+		}
+	}
+	return []byte(strings.Join(lines, ""))
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strconv"
 	"strings"
 	"sync"
@@ -148,11 +149,11 @@ func (s *contract) Run(ctx context.Context, rc RunContext) error {
 }
 
 func (r *contractRun) check(name string, passed bool, detail string) {
-	verdict := "PASS"
+	verdict, level := "PASS", ui.OK
 	if !passed {
-		verdict = "FAIL"
+		verdict, level = "FAIL", ui.Find
 	}
-	fmt.Fprintf(r.rc.Out, "[%s] contract: %s %s — %s\n", r.rc.TargetName, verdict, name, detail)
+	ui.Logf(r.rc.Out, level, r.rc.TargetName, "contract: %s %s — %s", verdict, name, detail)
 	r.rc.Agg.AddCheck(r.rc.TargetName, name, passed, detail)
 }
 
@@ -174,7 +175,7 @@ func (r *contractRun) post(path string, payload any, bearer string, retry429 boo
 		if err != nil || wait <= 0 || wait > 60 {
 			wait = 60
 		}
-		fmt.Fprintf(r.rc.Out, "[%s] contract: %s rate limited, waiting %ds\n", r.rc.TargetName, path, wait)
+		ui.Logf(r.rc.Out, ui.Load, r.rc.TargetName, "contract: %s rate limited, waiting %ds", path, wait)
 		select {
 		case <-time.After(time.Duration(wait) * time.Second):
 		case <-r.ctx.Done():

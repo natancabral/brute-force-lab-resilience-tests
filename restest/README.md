@@ -1,8 +1,8 @@
 # restest
 
-`restest` is a **local resilience/security test client** for the four
+`restest` is a **local resilience/security test client** for the five
 sibling APIs in this repository — `java-api/` (8881), `golang-api/`
-(8882), `csharp-api/` (8883) and `python-api/` (8884). It is used to
+(8882), `csharp-api/` (8883), `python-api/` (8884) and `rust-api/` (8885). It is used to
 validate — not to break — the defenses described in
 [`../docs-and-reports/CONTRACT.md`](../docs-and-reports/CONTRACT.md): login lockout, rate limiting
 (`429` + `Retry-After`), anti-slowloris HTTP timeouts, SQL-injection
@@ -42,7 +42,8 @@ APIs and offers to run `restest` against them in one step.
 | `--go` | `http://localhost:8882` | base URL of the golang-api target |
 | `--csharp` | `http://localhost:8883` | base URL of the csharp-api target |
 | `--python` | `http://localhost:8884` | base URL of the python-api target |
-| `--no-java` / `--no-go` / `--no-csharp` / `--no-python` | `false` | skip that target |
+| `--rust` | `http://localhost:8885` | base URL of the rust-api target |
+| `--no-java` / `--no-go` / `--no-csharp` / `--no-python` / `--no-rust` | `false` | skip that target |
 | `--scenario` | `login-flood` | see **Scenarios** below |
 | `--rps` | `30` | target requests per second per target (client-side token-bucket pacing) |
 | `--concurrency` | `8` | max concurrent in-flight requests per target |
@@ -207,7 +208,7 @@ to reliably detect a leak, which concurrent load would make noisy.)
 ## Reading `report.json`
 
 The report has one entry per target under `targets`, keyed by name
-(`"java"` / `"go"` / `"csharp"` / `"python"`):
+(`"java"` / `"go"` / `"csharp"` / `"python"` / `"rust"`):
 
 ```json
 {

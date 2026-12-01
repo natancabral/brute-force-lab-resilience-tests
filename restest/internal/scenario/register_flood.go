@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -95,7 +96,11 @@ func (s *registerFlood) Run(ctx context.Context, rc RunContext) error {
 	rc.Client.Run(floodCtx, next, onResult)
 	<-healthDone
 
-	fmt.Fprintf(rc.Out, "[%s] register-flood: %d attempts over %s — %d accounts created (201), %d blocked (429)\n",
-		rc.TargetName, counter.Load(), rc.Duration, atomic.LoadInt64(&created), atomic.LoadInt64(&blocked))
+	// No 429 at all means the register limit never kicked in.
+	level := ui.OK
+	if atomic.LoadInt64(&blocked) == 0 {
+		level = ui.Find
+	}
+	ui.Logf(rc.Out, level, rc.TargetName, "register-flood: %d attempts over %s — %d accounts created (201), %d blocked (429)", counter.Load(), rc.Duration, atomic.LoadInt64(&created), atomic.LoadInt64(&blocked))
 	return nil
 }

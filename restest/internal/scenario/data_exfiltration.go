@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"restest/internal/ui"
 	"strconv"
 	"strings"
 	"time"
@@ -57,32 +58,32 @@ func (s *dataExfiltration) Run(ctx context.Context, rc RunContext) error {
 	const secretPassword = "ExfilSecretPass123!"
 
 	if err := exfilRegister(ctx, rc, base, secretEmail, secretPassword); err != nil {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: could not seed secret user (%v) - skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "data-exfiltration: could not seed secret user (%v) - skipping", err)
 		return nil
 	}
 	secretToken, err := exfilLogin(ctx, rc, base, secretEmail, secretPassword)
 	if err != nil {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: could not log in secret user (%v) - skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "data-exfiltration: could not log in secret user (%v) - skipping", err)
 		return nil
 	}
 	if err := exfilCreateProduct(ctx, rc, base, secretToken, fmt.Sprintf("EXFIL-SEED-%d", stamp)); err != nil {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: could not seed product (%v) - skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "data-exfiltration: could not seed product (%v) - skipping", err)
 		return nil
 	}
 
 	attackerEmail := fmt.Sprintf("restest-exfil-attacker-%d@example.test", stamp)
 	const attackerPassword = "ExfilAttackerPass123!"
 	if err := exfilRegister(ctx, rc, base, attackerEmail, attackerPassword); err != nil {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: could not register attacker user (%v) - skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "data-exfiltration: could not register attacker user (%v) - skipping", err)
 		return nil
 	}
 	attackerToken, err := exfilLogin(ctx, rc, base, attackerEmail, attackerPassword)
 	if err != nil {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: could not log in attacker user (%v) - skipping\n", rc.TargetName, err)
+		ui.Logf(rc.Out, ui.Error, rc.TargetName, "data-exfiltration: could not log in attacker user (%v) - skipping", err)
 		return nil
 	}
 
-	fmt.Fprintf(rc.Out, "[%s] data-exfiltration: seeded secret user, probing as unrelated attacker user\n", rc.TargetName)
+	ui.Logf(rc.Out, ui.Info, rc.TargetName, "data-exfiltration: seeded secret user, probing as unrelated attacker user")
 
 	findings := 0
 	tried := 0
@@ -96,8 +97,7 @@ func (s *dataExfiltration) Run(ctx context.Context, rc RunContext) error {
 			rc.Agg.AddRequest(res)
 			if strings.Contains(string(body), secretEmail) {
 				findings++
-				fmt.Fprintf(rc.Out, "[%s] data-exfiltration: CRITICAL FINDING (%s) - secret user's email leaked via payload %q (HTTP %d)\n",
-					rc.TargetName, label, payload, res.StatusCode)
+				ui.Logf(rc.Out, ui.Crit, rc.TargetName, "data-exfiltration: CRITICAL FINDING (%s) - secret user's email leaked via payload %q (HTTP %d)", label, payload, res.StatusCode)
 			}
 		}
 	}
@@ -106,9 +106,9 @@ func (s *dataExfiltration) Run(ctx context.Context, rc RunContext) error {
 	probe(nil, "unauthenticated")
 
 	if findings == 0 {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: no findings across %d UNION payloads - the seeded user's email never leaked (search query is correctly parameterized)\n", rc.TargetName, tried)
+		ui.Logf(rc.Out, ui.OK, rc.TargetName, "data-exfiltration: no findings across %d UNION payloads - the seeded user's email never leaked (search query is correctly parameterized)", tried)
 	} else {
-		fmt.Fprintf(rc.Out, "[%s] data-exfiltration: %d finding(s) across %d payloads - see lines above\n", rc.TargetName, findings, tried)
+		ui.Logf(rc.Out, ui.Crit, rc.TargetName, "data-exfiltration: %d finding(s) across %d payloads - see lines above", findings, tried)
 	}
 	return nil
 }

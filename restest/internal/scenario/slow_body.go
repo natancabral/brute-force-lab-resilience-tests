@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"restest/internal/ui"
 	"strings"
 	"sync"
 	"time"
@@ -93,13 +94,12 @@ func (s *slowBody) Run(ctx context.Context, rc RunContext) error {
 				Headers:    map[string]string{"Content-Type": "application/json"},
 			})
 			rc.Agg.AddRequest(res)
-			status := "no response (likely a read timeout on the server side, as expected)"
+			status, level := "no response (likely a read timeout on the server side, as expected)", ui.OK
 			if res.Err == nil {
-				status = fmt.Sprintf("HTTP %d", res.StatusCode)
+				status, level = fmt.Sprintf("HTTP %d", res.StatusCode), ui.Info
 			}
 			outMu.Lock()
-			fmt.Fprintf(rc.Out, "[%s] slow-body: connection #%d finished: %s (after %s)\n",
-				rc.TargetName, conn, status, res.Latency.Round(time.Millisecond))
+			ui.Logf(rc.Out, level, rc.TargetName, "slow-body: connection #%d finished: %s (after %s)", conn, status, res.Latency.Round(time.Millisecond))
 			outMu.Unlock()
 		}(i)
 	}
