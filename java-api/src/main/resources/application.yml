@@ -1,0 +1,72 @@
+server:
+  port: ${PORT:8881}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+  tomcat:
+    max-swallow-size: 1MB
+    max-http-form-post-size: 1MB
+    connection-timeout: 20000
+    threads:
+      max: 200
+    accept-count: 50
+    max-connections: 500
+
+spring:
+  application:
+    name: shop-java-api
+  lifecycle:
+    timeout-per-shutdown-phase: 10s
+  jackson:
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  data-dir: ${APP_DATA_DIR:./data}
+  jwt:
+    issuer: ${JWT_ISSUER:shop-java-api}
+    audience: ${JWT_AUDIENCE:shop-clients}
+    access-ttl-minutes: ${ACCESS_TOKEN_TTL_MIN:10}
+    refresh-ttl-days: ${REFRESH_TOKEN_TTL_DAYS:7}
+    clock-skew-seconds: 30
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
+  rate-limit:
+    window-seconds: ${RATE_LIMIT_WINDOW_SECONDS:60}
+    login-per-min: ${RATE_LIMIT_LOGIN_PER_MIN:5}
+    login-ip-per-min: ${RATE_LIMIT_LOGIN_IP_PER_MIN:20}
+    register-per-min: ${RATE_LIMIT_REGISTER_PER_MIN:3}
+    refresh-per-min: ${RATE_LIMIT_REFRESH_PER_MIN:10}
+    products-read-per-min: ${RATE_LIMIT_PRODUCTS_READ_PER_MIN:100}
+    products-write-per-min: ${RATE_LIMIT_PRODUCTS_WRITE_PER_MIN:30}
+    global-per-sec: ${RATE_LIMIT_GLOBAL_PER_SEC:100}
+    ban-violation-threshold: ${RATE_LIMIT_BAN_THRESHOLD:10}
+    ban-duration-seconds: ${RATE_LIMIT_BAN_SECONDS:600}
+  lockout:
+    threshold: 5
+    initial-seconds: ${LOCKOUT_INITIAL_SECONDS:900}
+    max-seconds: ${LOCKOUT_MAX_SECONDS:7200}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"

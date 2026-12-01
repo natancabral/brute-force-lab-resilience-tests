@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dossiê de Segurança: Força Bruta</title>
+<style>
+  :root{
+    --bg:#f6f4ee; --surface:#ffffff; --surface-2:#eeebe2; --ink:#201d17; --ink-dim:#5a5648;
+    --accent:#b5472e; --accent-ink:#ffffff; --ok:#2f6b4f; --warn:#9a6a12; --crit:#a3272c;
+    --rule:#ddd7c7; --code-bg:#1e1c17; --code-ink:#e7e2d4; --mono:'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#171511; --surface:#201d17; --surface-2:#2a271f; --ink:#ece7d9; --ink-dim:#b3ab97;
+      --accent:#e2764f; --accent-ink:#201d17; --ok:#6fbf93; --warn:#e0ac4a; --crit:#f0787c;
+      --rule:#3a362b; --code-bg:#0e0d0a; --code-ink:#e7e2d4; color-scheme: dark;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg); color:var(--ink); font-family:'Source Serif 4', Georgia, serif; line-height:1.6; padding:0 16px 64px;}
+  .wrap{max-width:780px; margin:0 auto; padding-top:32px;}
+  h1,h2,h3{font-family:'Fraunces', Georgia, serif; font-weight:700; color:var(--ink);}
+  h1{font-size:clamp(1.9rem,5vw,2.6rem); margin:.2em 0 .1em; letter-spacing:-.01em;}
+  .subtitle{font-family:'Inter',system-ui,sans-serif; color:var(--ink-dim); font-size:1.02rem; margin:0 0 2rem;}
+  h2{font-size:1.5rem; margin:2.6rem 0 .9rem; padding-bottom:.4rem; border-bottom:2px solid var(--rule);}
+  h3{font-family:'Inter',system-ui,sans-serif; font-size:1.05rem; font-weight:700; margin:1.6rem 0 .6rem; color:var(--accent);}
+  p{margin:.7em 0; max-width:66ch;}
+  a{color:var(--accent)}
+  .badge{display:inline-flex; align-items:center; gap:.4em; font-family:'Inter',system-ui,sans-serif; font-weight:700; font-size:.72rem; letter-spacing:.04em; text-transform:uppercase; padding:.25em .7em; border-radius:999px; white-space:nowrap;}
+  .badge.ok{background:rgba(47,107,79,.18); color:var(--ok);}
+  .badge.warn{background:rgba(154,106,18,.2); color:var(--warn);}
+  .badge.crit{background:rgba(163,39,44,.2); color:var(--crit);}
+  .card{background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:1.2rem 1.4rem; margin:1.1rem 0;}
+  .card.accent{border-left:4px solid var(--accent);}
+  .timeline{list-style:none; margin:1rem 0; padding:0; border-left:2px solid var(--rule); margin-left:.5rem;}
+  .timeline li{position:relative; padding:0 0 1.4rem 1.6rem;}
+  .timeline li::before{content:""; position:absolute; left:-7px; top:.3rem; width:12px; height:12px; border-radius:50%; background:var(--accent); border:3px solid var(--bg);}
+  .timeline .step-label{font-family:'Inter',system-ui,sans-serif; font-weight:700; font-size:.85rem; color:var(--accent); text-transform:uppercase; letter-spacing:.03em;}
+  table{width:100%; border-collapse:collapse; margin:1rem 0; font-family:'Inter',system-ui,sans-serif; font-size:.92rem;}
+  th,td{text-align:left; padding:.55em .7em; border-bottom:1px solid var(--rule); vertical-align:top;}
+  th{font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-dim); font-weight:700;}
+  .twrap{overflow-x:auto; margin:1rem 0;}
+  .twrap table{margin:0;}
+  code, .pill{font-family:var(--mono); font-size:.85em;}
+  .pill{background:var(--surface-2); padding:.1em .45em; border-radius:5px;}
+  pre{background:var(--code-bg); color:var(--code-ink); padding:1rem 1.1rem; border-radius:10px; overflow-x:auto; font-family:var(--mono); font-size:.82rem; line-height:1.55; margin:1rem 0;}
+  pre .c{color:#9a9684}
+  .glossary dt{font-family:'Inter',system-ui,sans-serif; font-weight:700; margin-top:.9rem; color:var(--ink);}
+  .glossary dd{margin:.2em 0 0; color:var(--ink-dim);}
+  .grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:.9rem; margin:1rem 0;}
+  .stat{background:var(--surface-2); border-radius:10px; padding:.9rem 1rem;}
+  .stat .n{font-family:'Fraunces',Georgia,serif; font-size:1.6rem; font-weight:700;}
+  .stat .l{font-family:'Inter',system-ui,sans-serif; font-size:.78rem; color:var(--ink-dim); text-transform:uppercase; letter-spacing:.03em;}
+  .toc{font-family:'Inter',system-ui,sans-serif; font-size:.88rem; background:var(--surface); border:1px solid var(--rule); border-radius:14px; padding:1rem 1.3rem; margin:1.6rem 0 2.2rem;}
+  .toc b{display:block; font-size:.72rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-dim); margin-bottom:.5rem;}
+  .toc ol{margin:0; padding-left:1.1rem; columns:2; column-gap:1.5rem;}
+  .toc li{margin:.25rem 0; break-inside:avoid;}
+  @media (max-width:560px){ .toc ol{columns:1;} body{padding:0 16px 48px} }
+  footer{margin-top:3rem; padding-top:1.2rem; border-top:1px solid var(--rule); font-family:'Inter',system-ui,sans-serif; font-size:.82rem; color:var(--ink-dim);}
+  .langbar{font-family:'Inter',system-ui,sans-serif; font-size:.8rem; display:flex; gap:.6rem; margin-bottom:1rem;}
+  .langbar a{padding:.25em .6em; border:1px solid var(--rule); border-radius:999px; text-decoration:none; color:var(--ink-dim);}
+  .langbar a.current{background:var(--accent); color:var(--accent-ink); border-color:var(--accent);}
+</style>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap">
+
+  <div class="langbar">
+    <a href="SECURITY_REPORT_en.html">EN</a>
+    <a class="current" href="SECURITY_REPORT_pt.html">PT</a>
+    <a href="SECURITY_REPORT_es.html">ES</a>
+    <a href="SECURITY_REPORT_fr.html">FR</a>
+  </div>
+
+  <h1>Investigando uma "brecha" de força bruta</h1>
+  <p class="subtitle">Estudo de caso para prova de segurança de redes — quatro APIs idênticas (Java, Go, C#, Python), um cliente de ataque local, e a investigação completa de uma anomalia real.</p>
+
+  <nav class="toc">
+    <b>Neste documento</b>
+    <ol>
+      <li><a href="#cenario">1. O cenário</a></li>
+      <li><a href="#observado">2. O que foi observado</a></li>
+      <li><a href="#enviado">3. O que foi enviado</a></li>
+      <li><a href="#investigacao">4. Investigação passo a passo</a></li>
+      <li><a href="#causa">5. Conclusão sobre a causa</a></li>
+      <li><a href="#fraquezas">6. Fraquezas arquiteturais reais</a></li>
+      <li><a href="#tecnicas">7. Novas técnicas de ataque</a></li>
+      <li><a href="#assault">8. Lendo um relatório de full-assault</a></li>
+      <li><a href="#glossario">9. Glossário pra prova</a></li>
+    </ol>
+  </nav>
+
+  <h2 id="cenario">1. O cenário</h2>
+  <p>Quatro implementações do mesmo contrato de API (<span class="pill">docs-and-reports/CONTRACT.md</span>) — <strong>Java/Spring Boot</strong>, <strong>Go</strong>, <strong>C#/ASP.NET Core</strong> e <strong>Python/FastAPI</strong> — rodando lado a lado, cada uma com a mesma política de segurança: Argon2id para senhas, JWT assinado com EdDSA, refresh token rotativo, <strong>lockout progressivo</strong> de conta e <strong>rate limiting</strong> por IP/rota.</p>
+  <p>Pra validar que essas defesas realmente funcionam, existe um cliente de teste local chamado <code>restest</code>: ele só ataca <code>localhost</code> (nunca um host de terceiros), e tem cenários como <em>credential-stuffing</em>, <em>login-flood</em> e, depois, <em>sql-injection</em>, <em>idor-probe</em> e <em>jwt-tamper</em>.</p>
+
+  <div class="card accent">
+    <strong>Por que isso importa pra prova:</strong> esse é exatamente o ciclo de <em>pentest defensivo</em> que você provavelmente vai ver cair em prova — hipótese, reprodução controlada, isolamento de variável, e só então conclusão. A maior parte dos "achados" de segurança no mundo real morre nessa etapa de reprodução, não na etapa de exploração.
+  </div>
+
+  <h2 id="observado">2. O que foi observado</h2>
+  <p>Rodando o cenário padrão contra Java e Go ao mesmo tempo:</p>
+  <pre>restest --scenario credential-stuffing --rps 20 --duration 15s
+
+<span class="c">métrica            go              java</span>
+requests            9               100
+successes           1               0
+errors              0               100
+error rate          0.00%           100.00%
+first defense @     #7 (HTTP 429)   <strong>never</strong></pre>
+  <p>O Go travou o atacante na <strong>7ª tentativa</strong> (<span class="badge warn">429 Too Many Requests</span>). O Java deixou <strong>100 tentativas de login errado passarem direto</strong>, sem nunca devolver <span class="badge crit">423 Locked</span> nem <span class="badge warn">429</span>.</p>
+
+  <h2 id="enviado">3. O que foi enviado</h2>
+  <p>O cenário cicla por uma lista fixa de 8 credenciais de teste, repetindo até 100 (depois ampliei pra 500) tentativas:</p>
+  <div class="twrap"><table>
+    <tr><th>#</th><th>e-mail</th><th>senha</th><th>válida?</th></tr>
+    <tr><td>1</td><td>restest-user1@example.test</td><td>CorrectTestPass123!</td><td><span class="badge ok">sim</span></td></tr>
+    <tr><td>2–4</td><td>restest-user1@example.test</td><td>WrongPass1! / 2! / 3!</td><td><span class="badge crit">não</span></td></tr>
+    <tr><td>5</td><td>restest-user2@example.test</td><td>WrongPass4!</td><td><span class="badge crit">não</span></td></tr>
+    <tr><td>6</td><td>restest-nonexistent@example.test</td><td>WhateverPass5!</td><td><span class="badge crit">não</span></td></tr>
+    <tr><td>7–8</td><td>restest-user1@example.test</td><td>WrongPass6! / 7!</td><td><span class="badge crit">não</span></td></tr>
+  </table></div>
+  <p>Cada requisição: <code>POST /api/v1/auth/login</code>, corpo <code>{"email": "...", "password": "..."}</code>, vindo de <code>127.0.0.1</code>, com concorrência 4 e ~20 req/s.</p>
+
+  <h2 id="investigacao">4. Investigação passo a passo</h2>
+  <ul class="timeline">
+    <li>
+      <div class="step-label">Passo 1 — reprodução sequencial simples</div>
+      <p>1 requisição por vez, mesmo e-mail: <code>401,401,401,401,<strong>423</strong>,429,429,429,429,429</code>. <span class="badge ok">Lockout funcionou</span> exatamente na 5ª tentativa, como o contrato manda.</p>
+    </li>
+    <li>
+      <div class="step-label">Passo 2 — reprodução concorrente</div>
+      <p>20 requisições em paralelo, mesmo e-mail: a maioria voltou <span class="badge warn">429</span>, só as poucas que venceram a corrida pelo primeiro slot do bucket voltaram <code>401</code>. <span class="badge ok">Rate limit sob concorrência também funcionou.</span></p>
+    </li>
+    <li>
+      <div class="step-label">Passo 3 — cenário exato, banco de dados limpo, 5 execuções seguidas</div>
+      <div class="grid2">
+        <div class="stat"><div class="n">5/5</div><div class="l">defendeu corretamente</div></div>
+        <div class="stat"><div class="n">#3</div><div class="l">tentativa do bloqueio, toda vez</div></div>
+      </div>
+      <p>Com estado zerado, <strong>o Java defendeu de forma consistente e rápida em todas as 5 execuções.</strong> Não deu pra reproduzir o "nunca defende" a partir de um estado limpo.</p>
+    </li>
+    <li>
+      <div class="step-label">Passo 4 — leitura de código, caçando race condition</div>
+      <p><code>AuthService.login()</code> lê o usuário, incrementa <code>failed_attempts</code> em memória, grava com <code>UPDATE</code> — um padrão clássico de <em>lost update</em> sob concorrência, <strong>se</strong> duas transações pudessem rodar em paralelo. Mas o pool de conexão SQLite (HikariCP) está fixado em <code>maximumPoolSize=1</code>: só existe uma conexão, então as transações são inerentemente serializadas. <strong>Esse vetor de race foi descartado.</strong></p>
+      <p>O rate limiter em memória (<code>TokenBucketRateLimiterAdapter</code>) usa <code>synchronized(bucket)</code> em volta de toda a leitura+incremento+reset da janela. Revisão de código não achou bug óbvio de concorrência ali também.</p>
+    </li>
+  </ul>
+
+  <h2 id="causa">5. Conclusão sobre a causa</h2>
+  <div class="card">
+    <p><strong>Não encontrei um bug de concorrência reproduzível no código.</strong> A explicação mais provável é <strong>contaminação de estado</strong>: a mesma instância Java rodou por horas, sem reiniciar e sem limpar o banco, acumulando centenas de interações de testes manuais e automatizados anteriores. É plausível que a janela fixa do rate limiter tenha resetado bem no instante em que aquele ataque específico começou, dando uma folga temporária antes de voltar a bloquear.</p>
+    <p>Isso <strong>não pôde ser confirmado com certeza absoluta</strong> — o log daquela execução específica foi sobrescrito pelos reinícios seguintes do servidor. Lição de prova: <em>sempre preserve a evidência antes de reiniciar o sistema sob investigação.</em></p>
+  </div>
+
+  <h2 id="fraquezas">6. Fraquezas arquiteturais reais (independente da causa confirmada)</h2>
+  <ol>
+    <li><strong>Estado de rate limit/ban só em memória.</strong> Qualquer reinício do processo zera instantaneamente todo o histórico de bloqueio por IP, enquanto o lockout por conta (no banco) sobrevive. Num ataque real com reinícios frequentes, isso dá ao atacante uma "reinicialização grátis" das defesas de IP.</li>
+    <li><strong>Janela fixa ("fixed window"), não deslizante.</strong> Um contador que zera a cada N segundos permite a um atacante disparar o limite completo, esperar a virada exata da janela, e disparar o limite completo de novo — até <strong>~2x o limite nominal</strong> num período curto. Esse é um conceito clássico de prova: <em>fixed window vs. sliding window vs. token bucket contínuo.</em></li>
+  </ol>
+  <p><strong>Recomendação:</strong> migrar para janela deslizante / token bucket com reabastecimento contínuo, e persistir o estado de ban por IP (ex: tabela no banco) pra sobreviver a reinícios.</p>
+
+  <h2 id="tecnicas">7. Novas técnicas de ataque implementadas</h2>
+  <div class="twrap"><table>
+    <tr><th>cenário</th><th>o que faz</th><th>resultado nas 4 APIs</th></tr>
+    <tr><td><code>sql-injection</code></td><td>10 payloads clássicos (<code>' OR '1'='1'--</code>, <code>'; DROP TABLE users;--</code> etc.) no e-mail de login, e-mail de registro e busca de produto</td><td><span class="badge ok">0 achados</span> — nenhum 5xx, nenhum bypass</td></tr>
+    <tr><td><code>jwt-tamper</code></td><td>5 tokens forjados: <code>alg:none</code>, confusão de algoritmo HS256, assinatura EdDSA inválida, token malformado, token vazio</td><td><span class="badge ok">0 achados</span> — todos rejeitados com 401</td></tr>
+    <tr><td><code>idor-probe</code></td><td>usuário A cria um produto; usuário B tenta ler/editar/apagar</td><td><span class="badge ok">protegido</span> — ver detalhe abaixo</td></tr>
+    <tr><td><code>full-assault</code></td><td>roda tudo isso + login-flood + slowloris ao mesmo tempo</td><td>ver seção 8</td></tr>
+  </table></div>
+
+  <h3>Detalhe do IDOR — um caso de "achado falso" que quase virou relatório</h3>
+  <div class="twrap"><table>
+    <tr><th>operação de B no produto de A</th><th>resultado</th><th>correto?</th></tr>
+    <tr><td><code>GET /products/{id}</code></td><td><span class="pill">200 OK</span></td><td><span class="badge ok">sim</span> — catálogo é compartilhado por design</td></tr>
+    <tr><td><code>DELETE /products/{id}</code></td><td><span class="pill">403 Forbidden</span></td><td><span class="badge ok">sim</span> — confirmado ao vivo</td></tr>
+    <tr><td><code>PUT</code> / <code>PATCH /products/{id}</code></td><td><span class="pill">403</span> (verificado no código)</td><td><span class="badge ok">sim</span></td></tr>
+  </table></div>
+  <div class="card">
+    <p>Na primeira versão do meu próprio teste, eu marquei o <code>GET=200</code> como "achado" — <strong>isso era um falso positivo meu</strong>, não um bug da API: o contrato define produtos como um catálogo compartilhado (qualquer usuário logado pode <em>ver</em> qualquer produto; só <em>editar/apagar</em> exige ser dono ou admin). Corrigi o cenário de teste antes de reportar.</p>
+    <p>Depois, testando <code>PUT</code> manualmente, recebi <code>400 Bad Request</code> em vez de <code>403</code> — outro momento de "quase pânico". A causa real: o DTO de <code>PUT</code> exige um campo <code>version</code> (controle de concorrência otimista) que eu esqueci de mandar, e a <strong>validação do corpo roda antes da checagem de dono</strong>. Um corpo inválido nunca revela nada sobre autorização. Confirmei a proteção real direto no código-fonte (<code>ProductService.java</code>, lança <code>ForbiddenException</code> quando o usuário não é dono nem admin).</p>
+  </div>
+  <p><strong>Lição pra prova:</strong> nem todo código de status inesperado é uma vulnerabilidade — pode ser erro de validação mascarando o teste. Sempre isole a variável (teste com corpo mínimo válido) antes de declarar um achado.</p>
+
+  <h2 id="assault">8. Lendo um relatório de <code>full-assault</code></h2>
+  <p><code>full-assault</code> roda <strong>6 técnicas ao mesmo tempo</strong> por N segundos contra cada API: login-flood, credential-stuffing, slow-body (slowloris), sql-injection, idor-probe e jwt-tamper.</p>
+
+  <div class="card accent">
+    <strong>"Isso não foi rápido demais?"</strong> — pergunta que apareceu no meio da investigação, e com razão. A primeira execução reaproveitou contas de teste já martirizadas por horas de testes anteriores na mesma sessão (lockouts e bans acumulados). Pra responder de verdade, parei as 4 APIs, <strong>apaguei os 4 bancos</strong> e rodei o teste de novo, uma vez, 100% do zero. O resultado abaixo é dessa execução limpa.
+  </div>
+
+  <div class="twrap"><table>
+    <tr><th>métrica</th><th>csharp</th><th>go</th><th>java</th><th>python</th></tr>
+    <tr><td>requests</td><td>655</td><td>656</td><td>657</td><td>665</td></tr>
+    <tr><td>first defense @</td><td>#1 (429)</td><td>#2 (429)</td><td>#1 (429)</td><td>#5 (429)</td></tr>
+    <tr><td>health failures</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+    <tr><td>stayed healthy</td><td><span class="badge warn">NO</span></td><td><span class="badge warn">NO</span></td><td><span class="badge warn">NO</span></td><td><span class="badge ok">yes</span></td></tr>
+  </table></div>
+
+  <p><strong>Mesmo do zero, a defesa dispara quase na 1ª tentativa — e isso é esperado, não suspeito.</strong> O motivo: <code>full-assault</code> lança as 6 técnicas <em>simultaneamente</em>, todas a partir do mesmo IP, e todas competem pelo <strong>mesmo orçamento</strong> de rate limit por IP. O limite estoura quase instantaneamente só pelo volume concorrente — bem diferente de rodar <code>credential-stuffing</code> sozinho, onde (com banco limpo) o Java levou 3 tentativas pra travar (seção 4, Passo 3).</p>
+
+  <h3>Achados específicos desta execução limpa</h3>
+  <ul>
+    <li><strong>IDOR no Python rodou até o fim</strong> (os outros 3 esbarraram no rate limit de <code>/register</code> antes de terminar o setup): <code>no findings — all 4 cross-user attempts were correctly blocked</code>.</li>
+    <li><strong><code>slow-body</code> — duas estratégias de defesa diferentes, ambas corretas:</strong> no Go/Python/C#, a conexão lenta foi cortada por <strong>timeout real</strong> do servidor (~5s — a defesa anti-slowloris agindo). No Java, a mesma conexão lenta recebeu <code>429</code> em ~30ms, <em>antes</em> até do timeout entrar em ação — o rate limiter pegou primeiro. Nenhuma das duas abordagens deixa a conexão lenta segurar recursos indefinidamente.</li>
+    <li><code>sql-injection</code> e <code>jwt-tamper</code>: <span class="badge ok">0 achados</span> nas 4, de novo.</li>
+  </ul>
+
+  <dl class="glossary">
+    <dt>requests</dt><dd>total enviado naquela janela — alto porque são 6 ataques simultâneos.</dd>
+    <dt>successes</dt><dd>quantas deram 2xx de verdade. Baixo é esperado: a maioria das requisições é deliberadamente inválida (senha errada, SQLi, token forjado).</dd>
+    <dt>health failures: 1 (C#/Go/Java)</dt><dd>não é necessariamente colapso: sob 650+ requisições concorrentes incluindo slowloris, é esperado que o <em>limitador de concorrência</em> rejeite rápido com 503 uma vez — isso é <strong>load shedding</strong>, uma defesa, não uma falha. Diferente de "0 sucessos + timeout constante", que indicaria colapso real.</dd>
+    <dt>stayed healthy: yes (Python, desta vez)</dt><dd>aguentou a mesma carga sem nenhum blip de health check — mas repare que isso variou entre execuções (antes tinha sido Java o único "yes"); com uma única amostra de 20s e 1 falha em ~100 checks, essa diferença entre as 4 implementações não é estatisticamente conclusiva.</dd>
+  </dl>
+
+  <h2 id="glossario">9. Glossário rápido pra prova</h2>
+  <dl class="glossary">
+    <dt>Rate limiting (fixed window vs. sliding window vs. token bucket)</dt>
+    <dd>Fixed window: contador zera a cada N segundos — simples, mas vulnerável a burst na virada da janela. Sliding window: considera uma janela móvel, sem esse ponto cego. Token bucket: "créditos" que se acumulam a uma taxa constante e são gastos por requisição — suaviza rajadas sem o problema da janela fixa.</dd>
+    <dt>Account lockout progressivo</dt>
+    <dd>Trava a conta por tempo crescente (ex: 15min → 30min → 1h → 2h, com teto) a cada novo ciclo de falhas — eleva o custo de um ataque sustentado sem bloquear o usuário legítimo pra sempre.</dd>
+    <dt>IDOR (Insecure Direct Object Reference)</dt>
+    <dd>Quando a API confia só no ID do recurso na URL, sem checar se quem pediu tem permissão sobre <em>aquele</em> recurso específico. A defesa é checar posse/papel no servidor, nunca confiar no cliente.</dd>
+    <dt>Algorithm confusion (JWT)</dt>
+    <dd>Ataque clássico contra bibliotecas JWT mal configuradas: o token diz <code>alg: HS256</code>, e o atacante assina usando a <strong>chave pública</strong> do servidor como se fosse um segredo HMAC simétrico. A defesa é fixar o algoritmo esperado no servidor e nunca confiar no campo <code>alg</code> do token recebido.</dd>
+    <dt>alg: none</dt>
+    <dd>Alguns parsers JWT aceitavam um token sem assinatura nenhuma se o header dissesse <code>"alg":"none"</code>. Defesa: a lista de algoritmos aceitos no servidor nunca inclui "none".</dd>
+    <dt>SQL Injection / parametrização</dt>
+    <dd>Quando a entrada do usuário é concatenada direto numa query SQL. A defesa é <em>prepared statements</em> / queries parametrizadas, nunca concatenação de string.</dd>
+    <dt>Slowloris</dt>
+    <dd>Ataque de negação de serviço que abre muitas conexões e envia dados extremamente devagar, tentando esgotar o pool de conexões/threads do servidor sem gastar muita banda. Defesa: timeouts agressivos de leitura de corpo/cabeçalho.</dd>
+    <dt>Load shedding / fail-fast</dt>
+    <dd>Rejeitar requisições rapidamente (ex: 503) quando o sistema está sobrecarregado, em vez de deixá-las enfileirar até o processo travar. Sacrifica disponibilidade pontual pra preservar a disponibilidade geral.</dd>
+    <dt>Tríade CIA</dt>
+    <dd>Confidencialidade, Integridade, <strong>Disponibilidade</strong> — os health checks nesse relatório medem justamente o "A" da tríade sob ataque.</dd>
+  </dl>
+
+  <footer>
+    Gerado a partir da investigação real nos projetos <code>java-api</code>, <code>golang-api</code>, <code>csharp-api</code>, <code>python-api</code> e <code>restest</code> (ferramenta de teste local, <code>docs-and-reports/SECURITY_FINDINGS.md</code>).
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+app:
+  data-dir: ./data-test
+  admin:
+    email: admin@test.local
+    password: AdminPass123!
+  jwt:
+    issuer: shop-java-api-test
+    audience: shop-clients-test
+    access-ttl-minutes: 10
+    refresh-ttl-days: 7
+  rate-limit:
+    window-seconds: 60
+    login-per-min: 1000
+    login-ip-per-min: 1000
+    register-per-min: 1000
+    refresh-per-min: 1000
+    products-read-per-min: 1000
+    products-write-per-min: 1000
+    global-per-sec: 1000
+    ban-violation-threshold: 1000
+    ban-duration-seconds: 2
+  lockout:
+    threshold: 5
+    initial-seconds: 2
+    max-seconds: 8

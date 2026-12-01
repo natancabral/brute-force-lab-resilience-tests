@@ -1,0 +1,33 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "csharp-api", "csharp-api.csproj", "{9F4D7B0B-4A17-489F-ACC4-7234E4F9B5AA}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{24C4CBE3-DBD9-4E29-BEC4-C041D10104EF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ShopApi.Tests", "tests\ShopApi.Tests\ShopApi.Tests.csproj", "{01DA45BE-1353-43B5-8193-E4B63393006C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9F4D7B0B-4A17-489F-ACC4-7234E4F9B5AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9F4D7B0B-4A17-489F-ACC4-7234E4F9B5AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9F4D7B0B-4A17-489F-ACC4-7234E4F9B5AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{9F4D7B0B-4A17-489F-ACC4-7234E4F9B5AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{01DA45BE-1353-43B5-8193-E4B63393006C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{01DA45BE-1353-43B5-8193-E4B63393006C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{01DA45BE-1353-43B5-8193-E4B63393006C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{01DA45BE-1353-43B5-8193-E4B63393006C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{01DA45BE-1353-43B5-8193-E4B63393006C} = {24C4CBE3-DBD9-4E29-BEC4-C041D10104EF}
+	EndGlobalSection
+EndGlobal

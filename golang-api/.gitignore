@@ -1,0 +1,9 @@
+/data/
+*.db
+*.db-shm
+*.db-wal
+/bin/
+golang-api
+*.exe
+*.test
+*.out

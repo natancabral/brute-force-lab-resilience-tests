@@ -1,0 +1,7 @@
+target/
+data/
+data-test*/
+*.iml
+.idea/
+.vscode/
+*.log

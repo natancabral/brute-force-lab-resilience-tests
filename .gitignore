@@ -1,0 +1,16 @@
+java-api/data/
+java-api/target/
+golang-api/data/
+golang-api/*.exe
+restest/out/
+restest/restest
+*.log
+.idea/
+.run/
+
+# Default restest report path when run from restest/ (generated output, like restest/out/)
+restest/report.json
+
+# Editor / OS clutter
+.vscode/
+.DS_Store
